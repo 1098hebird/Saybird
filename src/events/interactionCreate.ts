@@ -1,9 +1,14 @@
-import { Events, ChatInputCommandInteraction, Client } from 'discord.js';
+import { Events, ChatInputCommandInteraction, Client, Collection } from 'discord.js';
 
 const name = Events.InteractionCreate;
 
+interface Command {
+  data: { name: string; toJSON(): any };
+  execute: (interaction: ChatInputCommandInteraction) => Promise<void>;
+}
+
 interface ExtendedClient extends Client {
-  commands: Map<string, { data: { name: string }; execute: (interaction: ChatInputCommandInteraction) => Promise<void> }>;
+  commands: Collection<string, Command>;
 }
 
 async function execute(interaction: ChatInputCommandInteraction) {
@@ -22,9 +27,9 @@ async function execute(interaction: ChatInputCommandInteraction) {
   } catch (error) {
     console.error(error);
     if (interaction.replied || interaction.deferred) {
-      await interaction.followUp({ content: 'There was an error while executing this command!', ephemeral: true });
+      await interaction.followUp({ content: '명령어 실행 중 오류가 발생했습니다!', ephemeral: true });
     } else {
-      await interaction.reply({ content: 'There was an error while executing this command!', ephemeral: true });
+      await interaction.reply({ content: '명령어 실행 중 오류가 발생했습니다!', ephemeral: true });
     }
   }
 }

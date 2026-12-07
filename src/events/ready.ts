@@ -1,10 +1,15 @@
-import { Events, Client } from 'discord.js';
+import { Events, Client, Collection } from 'discord.js';
 
 const name = Events.ClientReady;
 const once = true;
 
+interface Command {
+  data: { name: string; toJSON(): any };
+  execute: (interaction: any) => Promise<void>;
+}
+
 interface ExtendedClient extends Client {
-  commands: Map<string, { data: { toJSON(): any } }>;
+  commands: Collection<string, Command>;
 }
 
 async function execute(client: ExtendedClient) {
