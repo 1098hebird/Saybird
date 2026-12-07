@@ -216,7 +216,7 @@ async function execute(interaction: ChatInputCommandInteraction) {
 
         // 특수 이벤트 랜덤 결정 (0점 전용)
         const events = [
-          { title: '🕱 공허의 부름', desc: '아무것도 없는 어둠 속에서 목소리가 들립니다... "돌아갈 수 없다."', color: 0x000000 },
+          { title: '🕱 크툴루의 부름', desc: '아무것도 없는 어둠 속에서 목소리가 들립니다... "돌아갈 수 없다."', color: 0x000000 },
           { title: '🌒 영원한 밤의 시작', desc: '마지막 별이 꺼집니다. 빛은 다시 돌아오지 않습니다.', color: 0x111111 },
           { title: '👑 공허의 왕관', desc: '당신은 무의 왕이 되었습니다. 신민은 없고, 오직 침묵만 남았습니다.', color: 0x222222 },
           { title: '🧿 잊혀진 예언', desc: '미래가 없습니다. 과거도 없습니다. 오직 지금, 이 어둠뿐.', color: 0x333333 },
