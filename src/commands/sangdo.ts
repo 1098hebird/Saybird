@@ -82,7 +82,7 @@ function calculateWeirdness(messages: Array<{ content: string; author: { bot: bo
     return { 
       score: 0, 
       grade: '🕳️ 영원한 암흑', 
-      features: ['금기된 점의 개수 감지: 67 또는 69 → 영원한 암흑 강림'], 
+      features: ['금기된 점의 개수 감지 → 영원한 암흑 강림'], 
       analyzedCount, 
       topWords 
     };
