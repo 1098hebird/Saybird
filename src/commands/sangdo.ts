@@ -16,6 +16,7 @@ interface AnalysisResult {
   grade: string;
   features: string[];
   analyzedCount: number;
+  topWords: Array<{ word: string; count: number }>;
 }
 
 function calculateWeirdness(messages: Array<{ content: string; author: { bot: boolean; id: string } }>): AnalysisResult {
@@ -24,7 +25,7 @@ function calculateWeirdness(messages: Array<{ content: string; author: { bot: bo
   const analyzedCount = contents.length;
 
   if (analyzedCount === 0) {
-    return { score: 0, grade: '데이터 없음', features: ['분석할 메시지가 없습니다.'], analyzedCount: 0 };
+    return { score: 0, grade: '데이터 없음', features: ['분석할 메시지가 없습니다.'], analyzedCount: 0, topWords: [] };
   }
 
   let score = 0;
@@ -52,6 +53,12 @@ function calculateWeirdness(messages: Array<{ content: string; author: { bot: bo
   const repeatedWords = Array.from(wordCounts.entries()).filter(([, count]) => count >= 3);
   if (repeatedWords.length > 5) { score += 15; features.push(`반복 단어 ${repeatedWords.length}개`); }
   else if (repeatedWords.length > 0) { score += 8; features.push(`반복 단어 ${repeatedWords.length}개`); }
+
+  // 상위 5개 단어 추출
+  const topWords = Array.from(wordCounts.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([word, count]) => ({ word, count }));
 
   // 4. 동일/유사 메시지 반복 탐지
   const contentCounts = new Map<string, number>();
@@ -102,7 +109,7 @@ function calculateWeirdness(messages: Array<{ content: string; author: { bot: bo
   // 특징이 없으면 기본 추가
   if (features.length === 0) features.push('특이사항 없음');
 
-  return { score, grade, features: features.slice(0, 5), analyzedCount };
+  return { score, grade, features: features.slice(0, 5), analyzedCount, topWords };
 }
 
 async function execute(interaction: ChatInputCommandInteraction) {
@@ -134,6 +141,9 @@ async function execute(interaction: ChatInputCommandInteraction) {
         { name: '🏷️ 이상도 등급', value: result.grade, inline: true },
         { name: '📝 분석 메시지 수', value: `${result.analyzedCount}개 (봇 제외)`, inline: true },
         { name: '🔍 주요 특징', value: result.features.map(f => `• ${f}`).join('\n') || '특이사항 없음' },
+        { name: '📈 최다 사용 단어 TOP 5', value: result.topWords.length > 0
+            ? result.topWords.map((w, i) => `${i + 1}. ${w.word} (${w.count}회)`).join('\n')
+            : '데이터 없음', inline: false },
       )
       .setFooter({ text: '※ 재미를 위한 임의 지표입니다. 실제 서버 상태나 구성원 성향을 평가하지 않습니다.', iconURL: interaction.client.user?.displayAvatarURL() })
       .setTimestamp();
