@@ -2,7 +2,7 @@ import { SlashCommandBuilder, ChatInputCommandInteraction, ChannelType, TextChan
 
 const data = new SlashCommandBuilder()
   .setName('이상도')
-  .setDescription('이 곳 서버가 \'이상\' 할 수도 있습니다. 채널 메시지를 분석해 이상도를 측정합니다. (재미용)')
+  .setDescription('이 곳 서버가 \'이상\' 할 수도 있습니다.')
   .addIntegerOption(option =>
     option.setName('개수')
       .setDescription('분석할 메시지 수 (기본 75, 최대 100)')
@@ -216,11 +216,11 @@ async function execute(interaction: ChatInputCommandInteraction) {
 
         // 특수 이벤트 랜덤 결정 (0점 전용)
         const events = [
-          { title: '🕳️ 공허의 부름', desc: '아무것도 없는 어둠 속에서 목소리가 들립니다... "돌아갈 수 없다."', color: 0x000000 },
-          { title: '🌑 영원한 밤의 시작', desc: '마지막 별이 꺼집니다. 빛은 다시 돌아오지 않습니다.', color: 0x111111 },
-          { title: '💀 공허의 왕관', desc: '당신은 무의 왕이 되었습니다. 신민은 없고, 오직 침묵만 남았습니다.', color: 0x222222 },
-          { title: '🔮 잊혀진 예언', desc: '미래가 없습니다. 과거도 없습니다. 오직 지금, 이 어둠뿐.', color: 0x333333 },
-          { title: '🌀 무한한 낙하', desc: '바닥 없는 구멍으로 떨어집니다. 끝은 오지 않습니다.', color: 0x000011 },
+          { title: '🕱 공허의 부름', desc: '아무것도 없는 어둠 속에서 목소리가 들립니다... "돌아갈 수 없다."', color: 0x000000 },
+          { title: '🌒 영원한 밤의 시작', desc: '마지막 별이 꺼집니다. 빛은 다시 돌아오지 않습니다.', color: 0x111111 },
+          { title: '👑 공허의 왕관', desc: '당신은 무의 왕이 되었습니다. 신민은 없고, 오직 침묵만 남았습니다.', color: 0x222222 },
+          { title: '🧿 잊혀진 예언', desc: '미래가 없습니다. 과거도 없습니다. 오직 지금, 이 어둠뿐.', color: 0x333333 },
+          { title: '🕳️ 무한한 낙하', desc: '바닥 없는 구멍으로 떨어집니다. 끝은 오지 않습니다.', color: 0x000011 },
         ];
 
         const event = events[Math.floor(Math.random() * events.length)];
