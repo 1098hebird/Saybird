@@ -33,25 +33,25 @@ function calculateWeirdness(messages: Array<{ content: string; author: { bot: bo
 
   // 1. 평균 메시지 길이 분석
   const avgLength = contents.reduce((sum, c) => sum + c.length, 0) / analyzedCount;
-  if (avgLength > 100) { score += 15; features.push('긴 메시지 다수'); }
-  else if (avgLength < 10) { score += 10; features.push('짧은 메시지 위주'); }
+  if (avgLength > 50) { score += 15; features.push('긴 메시지 다수'); }
+  else if (avgLength < 20) { score += 10; features.push('짧은 메시지 위주'); }
 
   // 2. 이모지 사용 빈도
   const emojiRegex = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{1F900}-\u{1F9FF}\u{1F600}-\u{1F64F}]/gu;
   let totalEmojis = 0;
   contents.forEach(c => { const matches = c.match(emojiRegex); if (matches) totalEmojis += matches.length; });
   const emojiPerMsg = totalEmojis / analyzedCount;
-  if (emojiPerMsg > 3) { score += 20; features.push('이모지 과다 사용'); }
-  else if (emojiPerMsg > 1) { score += 10; features.push('이모지 자주 사용'); }
+  if (emojiPerMsg > 1.5) { score += 20; features.push('이모지 과다 사용'); }
+  else if (emojiPerMsg > 0.5) { score += 10; features.push('이모지 자주 사용'); }
 
-  // 3. 반복되는 단어 탐지 (2글자 이상, 3회 이상 등장)
+  // 3. 반복되는 단어 탐지 (2글자 이상, 2회 이상 등장)
   const wordCounts = new Map<string, number>();
   contents.forEach(c => {
     const words = c.match(/[가-힣a-zA-Z0-9]{2,}/g) || [];
     words.forEach(w => wordCounts.set(w, (wordCounts.get(w) || 0) + 1));
   });
-  const repeatedWords = Array.from(wordCounts.entries()).filter(([, count]) => count >= 3);
-  if (repeatedWords.length > 5) { score += 15; features.push(`반복 단어 ${repeatedWords.length}개`); }
+  const repeatedWords = Array.from(wordCounts.entries()).filter(([, count]) => count >= 2);
+  if (repeatedWords.length > 3) { score += 15; features.push(`반복 단어 ${repeatedWords.length}개`); }
   else if (repeatedWords.length > 0) { score += 8; features.push(`반복 단어 ${repeatedWords.length}개`); }
 
   // 상위 5개 단어 추출
@@ -64,46 +64,46 @@ function calculateWeirdness(messages: Array<{ content: string; author: { bot: bo
   const contentCounts = new Map<string, number>();
   contents.forEach(c => contentCounts.set(c, (contentCounts.get(c) || 0) + 1));
   const duplicateMessages = Array.from(contentCounts.values()).filter(c => c > 1).length;
-  if (duplicateMessages > 3) { score += 20; features.push('동일 메시지 반복 다수'); }
+  if (duplicateMessages > 2) { score += 20; features.push('동일 메시지 반복 다수'); }
   else if (duplicateMessages > 0) { score += 10; features.push('일부 메시지 반복'); }
 
   // 5. 대문자/소리치기 비율
   const shoutMessages = contents.filter(c => c.length > 5 && c === c.toUpperCase() && /[A-Z가-힣]/.test(c)).length;
   const shoutRatio = shoutMessages / analyzedCount;
-  if (shoutRatio > 0.3) { score += 15; features.push('대문자/소리치기 다수'); }
+  if (shoutRatio > 0.2) { score += 15; features.push('대문자/소리치기 다수'); }
 
   // 6. 특수문자/기호 비율
-  const specialCharMessages = contents.filter(c => (c.match(/[!@#$%^&*()_+=\-\[\]{}|;':",./<>?`~]/g) || []).length > 3).length;
+  const specialCharMessages = contents.filter(c => (c.match(/[!@#$%^&*()_+=\-\[\]{}|;':",./<>?`~]/g) || []).length > 2).length;
   const specialRatio = specialCharMessages / analyzedCount;
-  if (specialRatio > 0.4) { score += 10; features.push('특수문자 다용'); }
+  if (specialRatio > 0.3) { score += 10; features.push('특수문자 다용'); }
 
   // 7. 질문/감탄문 비율
   const questionCount = contents.filter(c => c.includes('?') || c.includes('？')).length;
   const exclaimCount = contents.filter(c => c.includes('!') || c.includes('！')).length;
-  if ((questionCount + exclaimCount) / analyzedCount > 0.5) { score += 8; features.push('질문/감탄문 위주'); }
+  if ((questionCount + exclaimCount) / analyzedCount > 0.3) { score += 8; features.push('질문/감탄문 위주'); }
 
   // 8. 봇 멘션/명령어 사용
   const botMentions = contents.filter(c => c.includes('<@') || c.startsWith('/')).length;
-  if (botMentions / analyzedCount > 0.2) { score += 5; features.push('봇 호출 빈번'); }
+  if (botMentions / analyzedCount > 0.1) { score += 5; features.push('봇 호출 빈번'); }
 
   // 9. URL/링크 공유
   const urlCount = contents.filter(c => /https?:\/\//.test(c)).length;
-  if (urlCount / analyzedCount > 0.15) { score += 5; features.push('링크 공유 다수'); }
+  if (urlCount / analyzedCount > 0.1) { score += 5; features.push('링크 공유 다수'); }
 
   // 10. 랜덤 요소 (재미용)
-  score += Math.floor(Math.random() * 11);
+  score += Math.floor(Math.random() * 16);
 
   // 점수 제한 (0-100)
   score = Math.min(100, Math.max(0, score));
 
   // 등급 결정
   let grade: string;
-  if (score >= 90) grade = '🌌 차원이 다른 세계';
-  else if (score >= 75) grade = '🌀 혼돈의 카오스';
-  else if (score >= 60) grade = '🎪 서커스단';
-  else if (score >= 45) grade = '🎭 평범한 듯 특이한';
-  else if (score >= 30) grade = '📝 평범한 대화';
-  else if (score >= 15) grade = '😴 조용한 도서관';
+  if (score >= 80) grade = '🌌 차원이 다른 세계';
+  else if (score >= 65) grade = '🌀 혼돈의 카오스';
+  else if (score >= 50) grade = '🎪 서커스단';
+  else if (score >= 35) grade = '🎭 평범한 듯 특이한';
+  else if (score >= 20) grade = '📝 평범한 대화';
+  else if (score >= 10) grade = '😴 조용한 도서관';
   else grade = '🌑 정적의 방';
 
   // 특징이 없으면 기본 추가
@@ -135,7 +135,7 @@ async function execute(interaction: ChatInputCommandInteraction) {
 
     const embed = new EmbedBuilder()
       .setTitle('📊 서버 이상도 측정 결과')
-      .setColor(result.score >= 75 ? 0xFF0000 : result.score >= 45 ? 0xFFAA00 : 0x00AE86)
+      .setColor(result.score >= 65 ? 0xFF0000 : result.score >= 35 ? 0xFFAA00 : 0x00AE86)
       .addFields(
         { name: '🎯 이상도 점수', value: `${result.score}/100`, inline: true },
         { name: '🏷️ 이상도 등급', value: result.grade, inline: true },
