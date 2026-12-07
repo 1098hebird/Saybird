@@ -69,6 +69,25 @@ function calculateWeirdness(messages: Array<{ content: string; author: { bot: bo
     return { score: 100, grade: '💥 붕괴된 서버', features: [`금지된 키워드 감지: ${foundKeywords.join(', ')} → 즉시 붕괴`], analyzedCount, topWords };
   }
 
+  // 특수 조건: 메시지 하나에 .이 정확히 67개 또는 69개면 영원한 암흑 (0점)
+  const hasSpecialDots = contents.some(c => {
+    const dotCount = (c.match(/\./g) || []).length;
+    return dotCount === 67 || dotCount === 69;
+  });
+  if (hasSpecialDots) {
+    const topWords = Array.from(wordCounts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([word, count]) => ({ word, count }));
+    return { 
+      score: 0, 
+      grade: '🕳️ 영원한 암흑', 
+      features: ['금기된 점의 개수 감지: 67 또는 69 → 영원한 암흑 강림'], 
+      analyzedCount, 
+      topWords 
+    };
+  }
+
   let score = 0;
   const features: string[] = [];
 
