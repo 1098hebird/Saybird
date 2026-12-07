@@ -1,0 +1,427 @@
+import { createCanvas, loadImage, Canvas, Image, CanvasRenderingContext2D } from 'canvas';
+import { GIFEncoder } from 'gif-encoder-2';
+import { SlashCommandBuilder, ChatInputCommandInteraction, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ComponentType, MessageComponentInteraction, AttachmentBuilder } from 'discord.js';
+import { randomInt } from 'crypto';
+
+const GRID_COLS = 3;
+const GRID_ROWS = 5;
+const CELL_SIZE = 64;
+const CANVAS_WIDTH = GRID_COLS * CELL_SIZE;
+const CANVAS_HEIGHT = GRID_ROWS * CELL_SIZE;
+
+const POTATO_COUNT_MIN = 2;
+const POTATO_COUNT_MAX = 3;
+
+const FALL_SPEED_MS = 800;
+const MERGE_DISPLAY_MS = 500;
+const FRAME_RATE = 20;
+const FRAME_MS = 1000 / FRAME_RATE;
+
+interface Position {
+  row: number;
+  col: number;
+}
+
+interface Potato {
+  pos: Position;
+  merged: boolean;
+  mergeTimer: number;
+}
+
+interface FallingCheese {
+  col: number;
+  row: number;
+  startTime: number;
+  merged: boolean;
+  mergeTimer: number;
+}
+
+interface GameState {
+  potatoes: Potato[];
+  fallingCheese: FallingCheese[];
+  cheeseOrder: number[];
+  currentCheeseIndex: number;
+  completedCount: number;
+  totalPotatoes: number;
+  gameOver: boolean;
+  startTime: number;
+  lastFrameTime: number;
+}
+
+let potatoImg: Image | null = null;
+let cheeseImg: Image | null = null;
+let cheeseGamgaImg: Image | null = null;
+
+async function loadAssets(): Promise<void> {
+  if (!potatoImg) potatoImg = await loadImage('C:/Users/huanz/Desktop/Saybird/Asset/Gamga.png');
+  if (!cheeseImg) cheeseImg = await loadImage('C:/Users/huanz/Desktop/Saybird/Asset/Cheese.png');
+  if (!cheeseGamgaImg) cheeseGamgaImg = await loadImage('C:/Users/huanz/Desktop/Saybird/Asset/CheeseGamga.png');
+}
+
+function shuffleArray<T>(array: T[]): T[] {
+  const result = [...array];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = randomInt(0, i + 1);
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
+function generatePotatoPositions(count: number): Position[] {
+  const positions: Position[] = [];
+  const availablePositions: Position[] = [];
+  
+  for (let row = 2; row < GRID_ROWS; row++) {
+    for (let col = 0; col < GRID_COLS; col++) {
+      availablePositions.push({ row, col });
+    }
+  }
+  
+  const shuffled = shuffleArray(availablePositions);
+  
+  for (let i = 0; i < count; i++) {
+    positions.push(shuffled[i]);
+  }
+  
+  return positions;
+}
+
+function createInitialState(potatoCount?: number): GameState {
+  const count = potatoCount ?? randomInt(POTATO_COUNT_MIN, POTATO_COUNT_MAX + 1);
+  const potatoPositions = generatePotatoPositions(count);
+  
+  const potatoCols = [...new Set(potatoPositions.map(p => p.col))];
+  const cheeseOrder = shuffleArray([...potatoCols]);
+  
+  const potatoes: Potato[] = potatoPositions.map(pos => ({
+    pos,
+    merged: false,
+    mergeTimer: 0,
+  }));
+  
+  return {
+    potatoes,
+    fallingCheese: [],
+    cheeseOrder,
+    currentCheeseIndex: 0,
+    completedCount: 0,
+    totalPotatoes: count,
+    gameOver: false,
+    startTime: Date.now(),
+    lastFrameTime: Date.now(),
+  };
+}
+
+function getPotatoAt(state: GameState, col: number, row: number): Potato | undefined {
+  return state.potatoes.find(p => p.pos.col === col && p.pos.row === row);
+}
+
+function drawGrid(ctx: CanvasRenderingContext2D): void {
+  ctx.strokeStyle = '#888888';
+  ctx.lineWidth = 1;
+  
+  for (let col = 0; col <= GRID_COLS; col++) {
+    const x = col * CELL_SIZE;
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, CANVAS_HEIGHT);
+    ctx.stroke();
+  }
+  
+  for (let row = 0; row <= GRID_ROWS; row++) {
+    const y = row * CELL_SIZE;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(CANVAS_WIDTH, y);
+    ctx.stroke();
+  }
+}
+
+function drawPotato(ctx: CanvasRenderingContext2D, potato: Potato): void {
+  if (!potatoImg) return;
+  
+  const x = potato.pos.col * CELL_SIZE + (CELL_SIZE - 48) / 2;
+  const y = potato.pos.row * CELL_SIZE + (CELL_SIZE - 48) / 2;
+  
+  if (potato.merged && cheeseGamgaImg) {
+    ctx.drawImage(cheeseGamgaImg, x, y, 48, 48);
+  } else {
+    ctx.drawImage(potatoImg, x, y, 48, 48);
+  }
+}
+
+function drawCheese(ctx: CanvasRenderingContext2D, cheese: FallingCheese): void {
+  if (!cheeseImg) return;
+  
+  const x = cheese.col * CELL_SIZE + (CELL_SIZE - 40) / 2;
+  const y = cheese.row * CELL_SIZE + (CELL_SIZE - 40) / 2;
+  
+  ctx.drawImage(cheeseImg, x, y, 40, 40);
+}
+
+function drawProgress(ctx: CanvasRenderingContext2D, state: GameState): void {
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = 'bold 20px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  
+  const text = `${state.completedCount}/${state.totalPotatoes}`;
+  const x = CANVAS_WIDTH / 2;
+  const y = CANVAS_HEIGHT - 20;
+  
+  ctx.fillText(text, x, y);
+}
+
+function renderFrame(state: GameState): Buffer {
+  const canvas = createCanvas(CANVAS_WIDTH, CANVAS_HEIGHT);
+  const ctx = canvas.getContext('2d');
+  
+  ctx.fillStyle = '#2C2F33';
+  ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+  
+  drawGrid(ctx);
+  
+  for (const potato of state.potatoes) {
+    drawPotato(ctx, potato);
+  }
+  
+  for (const cheese of state.fallingCheese) {
+    drawCheese(ctx, cheese);
+  }
+  
+  drawProgress(ctx, state);
+  
+  return canvas.toBuffer('image/png');
+}
+
+function updateState(state: GameState, deltaTime: number): void {
+  const now = Date.now();
+  
+  if (state.fallingCheese.length === 0 && state.currentCheeseIndex < state.cheeseOrder.length) {
+    const col = state.cheeseOrder[state.currentCheeseIndex];
+    state.fallingCheese.push({
+      col,
+      row: 0,
+      startTime: now,
+      merged: false,
+      mergeTimer: 0,
+    });
+    state.currentCheeseIndex++;
+  }
+  
+  for (const cheese of state.fallingCheese) {
+    if (cheese.merged) {
+      cheese.mergeTimer += deltaTime;
+      if (cheese.mergeTimer >= MERGE_DISPLAY_MS) {
+        cheese.merged = false;
+        const potato = getPotatoAt(state, cheese.col, Math.floor(cheese.row) + 1);
+        if (potato) {
+          potato.merged = true;
+          potato.mergeTimer = MERGE_DISPLAY_MS;
+          state.completedCount++;
+        }
+        state.fallingCheese = state.fallingCheese.filter(c => c !== cheese);
+      }
+      continue;
+    }
+    
+    const targetRow = Math.floor(cheese.row) + 1;
+    const potato = getPotatoAt(state, cheese.col, targetRow);
+    
+    if (potato && !potato.merged && cheese.row >= targetRow - 0.1) {
+      cheese.merged = true;
+      cheese.mergeTimer = 0;
+    } else {
+      cheese.row += (deltaTime / FALL_SPEED_MS);
+    }
+  }
+  
+  for (const potato of state.potatoes) {
+    if (potato.merged) {
+      potato.mergeTimer -= deltaTime;
+      if (potato.mergeTimer <= 0) {
+        potato.merged = false;
+      }
+    }
+  }
+  
+  if (state.completedCount >= state.totalPotatoes) {
+    state.gameOver = true;
+  }
+}
+
+const data = new SlashCommandBuilder()
+  .setName('치즈감자')
+  .setDescription('치즈 감자 미니게임: 1단계 - 치즈 얹기')
+  .addIntegerOption(option =>
+    option.setName('감자수')
+      .setDescription('감자 개수 (2~3, 기본값: 랜덤)')
+      .setMinValue(2)
+      .setMaxValue(3)
+      .setRequired(false)
+  );
+
+async function execute(interaction: ChatInputCommandInteraction) {
+  await interaction.deferReply();
+  
+  try {
+    await loadAssets();
+    
+    const potatoCount = interaction.options.getInteger('감자수') ?? undefined;
+    let state = createInitialState(potatoCount);
+    
+    const initialFrame = renderFrame(state);
+    const attachment = new AttachmentBuilder(initialFrame, { name: 'cheese-potato.png' });
+    
+    const embed = new EmbedBuilder()
+      .setTitle('🧀🥔 치즈 감자 - 1단계: 치즈 얹기')
+      .setDescription(`${state.completedCount}/${state.totalPotatoes} 완료`)
+      .setColor(0xFFD700)
+      .setImage('attachment://cheese-potato.png')
+      .setFooter({ text: '치즈가 감자에 닿는 순간 버튼을 누르세요!' });
+    
+    const button = new ButtonBuilder()
+      .setCustomId(`cheese_potato_${interaction.user.id}`)
+      .setLabel('치즈 얹기')
+      .setStyle(ButtonStyle.Primary)
+      .setEmoji('🧀');
+    
+    const row = new ActionRowBuilder<ButtonBuilder>().addComponents(button);
+    
+    const reply = await interaction.editReply({ 
+      embeds: [embed], 
+      files: [attachment],
+      components: [row] 
+    });
+    
+    const collector = reply.createMessageComponentCollector({
+      componentType: ComponentType.Button,
+      time: 120000,
+    });
+    
+    let lastUpdate = Date.now();
+    let animationFrame = 0;
+    const maxFrames = 180;
+    let gameLoopRunning = true;
+    
+    const gameLoop = async () => {
+      while (gameLoopRunning && !state.gameOver && animationFrame < maxFrames) {
+        const now = Date.now();
+        const deltaTime = now - lastUpdate;
+        lastUpdate = now;
+        
+        updateState(state, deltaTime);
+        
+        if (animationFrame % 2 === 0) {
+          const frame = renderFrame(state);
+          const newAttachment = new AttachmentBuilder(frame, { name: 'cheese-potato.png' });
+          
+          const newEmbed = EmbedBuilder.from(embed)
+            .setDescription(`${state.completedCount}/${state.totalPotatoes} 완료`)
+            .setImage('attachment://cheese-potato.png');
+          
+          try {
+            await interaction.editReply({ 
+              embeds: [newEmbed], 
+              files: [newAttachment] 
+            });
+          } catch (e) {
+            gameLoopRunning = false;
+            break;
+          }
+        }
+        
+        animationFrame++;
+        await new Promise(r => setTimeout(r, FRAME_MS));
+      }
+      
+      if (state.gameOver && gameLoopRunning) {
+        const finalFrame = renderFrame(state);
+        const finalAttachment = new AttachmentBuilder(finalFrame, { name: 'cheese-potato.png' });
+        
+        const finalEmbed = EmbedBuilder.from(embed)
+          .setTitle('🎉 치즈 감자 완성!')
+          .setDescription(`${state.completedCount}/${state.totalPotatoes} - 모든 감자에 치즈를 얹었습니다!`)
+          .setColor(0x00FF00)
+          .setImage('attachment://cheese-potato.png');
+        
+        const disabledButton = ButtonBuilder.from(button).setDisabled(true);
+        const disabledRow = new ActionRowBuilder<ButtonBuilder>().addComponents(disabledButton);
+        
+        try {
+          await interaction.editReply({ 
+            embeds: [finalEmbed], 
+            files: [finalAttachment],
+            components: [disabledRow] 
+          });
+        } catch {}
+      }
+      
+      collector.stop();
+    };
+    
+    collector.on('collect', async (i: MessageComponentInteraction) => {
+      if (i.customId !== `cheese_potato_${interaction.user.id}`) return;
+      if (i.user.id !== interaction.user.id) {
+        await i.reply({ content: '자신의 게임에서만 플레이할 수 있습니다.', ephemeral: true });
+        return;
+      }
+      
+      let hit = false;
+      for (const cheese of state.fallingCheese) {
+        if (!cheese.merged) {
+          const targetRow = Math.floor(cheese.row) + 1;
+          const potato = getPotatoAt(state, cheese.col, targetRow);
+          
+          if (potato && !potato.merged) {
+            const distance = Math.abs(cheese.row - targetRow);
+            
+            if (distance <= 0.15) {
+              await i.reply({ content: '✨ 퍼펙트! 완벽한 타이밍!', ephemeral: true });
+            } else if (distance <= 0.3) {
+              await i.reply({ content: '✅ 굿! 나이스 타이밍!', ephemeral: true });
+            } else {
+              await i.reply({ content: '❌ 미스... 타이밍이 맞지 않았어요.', ephemeral: true });
+            }
+            
+            cheese.merged = true;
+            cheese.mergeTimer = 0;
+            hit = true;
+            break;
+          }
+        }
+      }
+      
+      if (!hit) {
+        await i.reply({ content: '❌ 지금 누를 치즈가 없습니다!', ephemeral: true });
+      }
+      
+      await i.deferUpdate();
+    });
+    
+    collector.on('end', async (collected, reason) => {
+      gameLoopRunning = false;
+      if (reason === 'time') {
+        const disabledButton = ButtonBuilder.from(button).setDisabled(true);
+        const disabledRow = new ActionRowBuilder<ButtonBuilder>().addComponents(disabledButton);
+        
+        const timeoutEmbed = EmbedBuilder.from(embed)
+          .setTitle('⏰ 시간 초과')
+          .setDescription('게임 시간이 초과되었습니다.')
+          .setColor(0xFF0000);
+        
+        try {
+          await interaction.editReply({ components: [disabledRow], embeds: [timeoutEmbed] });
+        } catch {}
+      }
+    });
+    
+    gameLoop();
+    
+  } catch (error) {
+    console.error('치즈 감자 게임 오류:', error);
+    await interaction.editReply('게임 실행 중 오류가 발생했습니다.');
+  }
+}
+
+export default { data, execute };
