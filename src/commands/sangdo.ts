@@ -173,7 +173,17 @@ async function execute(interaction: ChatInputCommandInteraction) {
 
     const embed = new EmbedBuilder()
       .setTitle('📊 서버 이상도 측정 결과')
-      .setColor(result.score >= 65 ? 0xFF0000 : result.score >= 35 ? 0xFFAA00 : 0x00AE86)
+      .setColor(
+        result.score === 100 ? 0xFF0000 :      // 붕괴된 서버 - 진한 빨강
+        result.score === 0 ? 0x000000 :         // 영원한 암흑 - 순수 검정
+        result.score >= 80 ? 0x9900FF :         // 차원이 다른 세계 - 보라
+        result.score >= 65 ? 0xFF3300 :         // 혼돈의 카오스 - 주황빨강
+        result.score >= 50 ? 0xFF9900 :         // 서커스단 - 주황
+        result.score >= 35 ? 0xFFCC00 :         // 평범한 듯 특이한 - 노랑
+        result.score >= 20 ? 0x66CC00 :         // 평범한 대화 - 연두
+        result.score >= 10 ? 0x3399FF :         // 조용한 도서관 - 파랑
+        0x111111                                // 정적의 방 - 진한 회색
+      )
       .addFields(
         { name: '🎯 이상도 점수', value: `${result.score}/100`, inline: true },
         { name: '🏷️ 이상도 등급', value: result.grade, inline: true },
