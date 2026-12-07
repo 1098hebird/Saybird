@@ -1,4 +1,4 @@
-import { SlashCommandBuilder, ChatInputCommandInteraction, ChannelType, TextChannel, EmbedBuilder } from 'discord.js';
+import { SlashCommandBuilder, ChatInputCommandInteraction, ChannelType, TextChannel, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ComponentType } from 'discord.js';
 
 const data = new SlashCommandBuilder()
   .setName('이상도')
@@ -186,7 +186,66 @@ async function execute(interaction: ChatInputCommandInteraction) {
       .setFooter({ text: '※ 재미를 위한 임의 지표입니다. 실제 서버 상태나 구성원 성향을 평가하지 않습니다.', iconURL: interaction.client.user?.displayAvatarURL() })
       .setTimestamp();
 
-    await interaction.editReply({ embeds: [embed] });
+    const button = new ButtonBuilder()
+      .setCustomId(`sangdo_event_${interaction.user.id}`)
+      .setLabel('?')
+      .setStyle(ButtonStyle.Secondary);
+
+    const row = new ActionRowBuilder<ButtonBuilder>().addComponents(button);
+
+    const reply = await interaction.editReply({ embeds: [embed], components: [row] });
+
+    // 버튼 인터랙션 수집
+    const collector = reply.createMessageComponentCollector({ 
+      componentType: ComponentType.Button, 
+      time: 30000 
+    });
+
+    collector.on('collect', async (i) => {
+      if (i.customId !== `sangdo_event_${interaction.user.id}`) return;
+      if (i.user.id !== interaction.user.id) {
+        await i.reply({ content: '자신의 측정 결과에서만 사용할 수 있습니다.', ephemeral: true });
+        return;
+      }
+
+      // 특수 이벤트 랜덤 결정
+      const events = [
+        { title: '🌌 차원의 균열', desc: '공간이 뒤틀리며 낯선 목소리가 들려옵니다... "관측자가 개입했군."', color: 0x9900FF },
+        { title: '🕳️ 공허의 속삭임', desc: '어둠 속에서 무언가가 응시합니다. 등 뒤로 식은땀이 흐릅니다.', color: 0x111111 },
+        { title: '🎭 가면의 축제', desc: '익명의 군중이 춤을 춥니다. 당신은 누구인지, 그들은 누구인지 모릅니다.', color: 0xFF00FF },
+        { title: '⚡ 현실 왜곡', desc: '논리가 무너지고 인과가 뒤집힙니다. 1+1=물고기가 되는 세계.', color: 0x00FFFF },
+        { title: '💀 죽음의 무도', desc: '해골들이 바이올린을 켭니다. 마지막 춤을 추시겠습니까?', color: 0x8B0000 },
+        { title: '🔮 예언자의 눈', desc: '미래가 보입니다. 하지만 그 대가는 당신의 기억입니다.', color: 0xFFD700 },
+        { title: '🌀 시간의 미로', desc: '과거와 미래가 뒤섞입니다. 당신은 몇 번이나 이곳에 왔었나요?', color: 0x800080 },
+        { title: '🌑 영원한 밤', desc: '해가 뜨지 않는 세계. 별들도 눈을 감았습니다.', color: 0x000033 },
+      ];
+
+      const event = events[Math.floor(Math.random() * events.length)];
+
+      const eventEmbed = new EmbedBuilder()
+        .setTitle(event.title)
+        .setDescription(event.desc)
+        .setColor(event.color)
+        .setFooter({ text: `이상도 ${result.score}점에서 발동된 특수 이벤트`, iconURL: interaction.client.user?.displayAvatarURL() })
+        .setTimestamp();
+
+      // 버튼 비활성화
+      const disabledButton = ButtonBuilder.from(button).setDisabled(true);
+      const disabledRow = new ActionRowBuilder<ButtonBuilder>().addComponents(disabledButton);
+
+      await i.update({ embeds: [eventEmbed], components: [disabledRow] });
+      collector.stop();
+    });
+
+    collector.on('end', async (collected, reason) => {
+      if (reason === 'time') {
+        const disabledButton = ButtonBuilder.from(button).setDisabled(true);
+        const disabledRow = new ActionRowBuilder<ButtonBuilder>().addComponents(disabledButton);
+        try {
+          await interaction.editReply({ components: [disabledRow] });
+        } catch {}
+      }
+    });
   } catch (error) {
     console.error('이상도 측정 오류:', error);
     await interaction.editReply('메시지를 가져오는 중 오류가 발생했습니다. 권한을 확인해 주세요.');
