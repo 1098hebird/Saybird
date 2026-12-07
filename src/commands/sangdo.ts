@@ -35,15 +35,38 @@ function calculateWeirdness(messages: Array<{ content: string; author: { bot: bo
     words.forEach(w => wordCounts.set(w, (wordCounts.get(w) || 0) + 1));
   });
 
-  // 특수 키워드 감지 시 즉시 붕괴 (100점)
+  // 특수 키워드 감지
   const collapseKeywords = ['칮즈', '라카', '사형'];
-  const hasCollapseKeyword = contents.some(c => collapseKeywords.some(kw => c.includes(kw)));
-  if (hasCollapseKeyword) {
+  const foundKeywords = collapseKeywords.filter(kw => contents.some(c => c.includes(kw)));
+  
+  // 셋 다 존재 시 가짜 오류 메시지
+  if (foundKeywords.length === 3) {
     const topWords = Array.from(wordCounts.entries())
       .sort((a, b) => b[1] - a[1])
       .slice(0, 5)
       .map(([word, count]) => ({ word, count }));
-    return { score: 100, grade: '💥 붕괴된 서버', features: ['금지된 키워드 감지: 즉시 붕괴'], analyzedCount, topWords };
+    return { 
+      score: 100, 
+      grade: '💥 붕괴된 서버', 
+      features: [
+        '🚫 CRITICAL ERROR: 서버 무결성 검증 실패',
+        '⚠️ 금지된 삼위일체 키워드 동시 감지: 칮즈 + 라카 + 사형',
+        '🔥 시스템 과부하: 현실 왜곡 임계치 초과',
+        '💀 비상 프로토콜 발동: 서버 강제 종료 시퀀스 개시',
+        '📛 ERROR_CODE: 0xDEADBEEF - UNRECOVERABLE_CHAOS'
+      ], 
+      analyzedCount, 
+      topWords 
+    };
+  }
+  
+  // 하나라도 존재 시 즉시 붕괴 (100점)
+  if (foundKeywords.length > 0) {
+    const topWords = Array.from(wordCounts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([word, count]) => ({ word, count }));
+    return { score: 100, grade: '💥 붕괴된 서버', features: [`금지된 키워드 감지: ${foundKeywords.join(', ')} → 즉시 붕괴`], analyzedCount, topWords };
   }
 
   let score = 0;
