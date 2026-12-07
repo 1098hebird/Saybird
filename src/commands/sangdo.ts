@@ -28,6 +28,24 @@ function calculateWeirdness(messages: Array<{ content: string; author: { bot: bo
     return { score: 0, grade: '데이터 없음', features: ['분석할 메시지가 없습니다.'], analyzedCount: 0, topWords: [] };
   }
 
+  // 단어 빈도 계산 (특수 키워드 체크 및 TOP 5용)
+  const wordCounts = new Map<string, number>();
+  contents.forEach(c => {
+    const words = c.match(/[가-힣a-zA-Z0-9]{2,}/g) || [];
+    words.forEach(w => wordCounts.set(w, (wordCounts.get(w) || 0) + 1));
+  });
+
+  // 특수 키워드 감지 시 즉시 붕괴 (100점)
+  const collapseKeywords = ['칮즈', '라카', '사형'];
+  const hasCollapseKeyword = contents.some(c => collapseKeywords.some(kw => c.includes(kw)));
+  if (hasCollapseKeyword) {
+    const topWords = Array.from(wordCounts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([word, count]) => ({ word, count }));
+    return { score: 100, grade: '💥 붕괴된 서버', features: ['금지된 키워드 감지: 즉시 붕괴'], analyzedCount, topWords };
+  }
+
   let score = 0;
   const features: string[] = [];
 
@@ -45,11 +63,6 @@ function calculateWeirdness(messages: Array<{ content: string; author: { bot: bo
   else if (emojiPerMsg > 0.5) { score += 10; features.push('이모지 자주 사용'); }
 
   // 3. 반복되는 단어 탐지 (2글자 이상, 2회 이상 등장)
-  const wordCounts = new Map<string, number>();
-  contents.forEach(c => {
-    const words = c.match(/[가-힣a-zA-Z0-9]{2,}/g) || [];
-    words.forEach(w => wordCounts.set(w, (wordCounts.get(w) || 0) + 1));
-  });
   const repeatedWords = Array.from(wordCounts.entries()).filter(([, count]) => count >= 2);
   if (repeatedWords.length > 3) { score += 15; features.push(`반복 단어 ${repeatedWords.length}개`); }
   else if (repeatedWords.length > 0) { score += 8; features.push(`반복 단어 ${repeatedWords.length}개`); }
