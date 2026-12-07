@@ -98,7 +98,8 @@ function calculateWeirdness(messages: Array<{ content: string; author: { bot: bo
 
   // 등급 결정
   let grade: string;
-  if (score >= 80) grade = '🌌 차원이 다른 세계';
+  if (score === 100) grade = '💥 붕괴된 서버';
+  else if (score >= 80) grade = '🌌 차원이 다른 세계';
   else if (score >= 65) grade = '🌀 혼돈의 카오스';
   else if (score >= 50) grade = '🎪 서커스단';
   else if (score >= 35) grade = '🎭 평범한 듯 특이한';
