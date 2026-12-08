@@ -1,1 +1,1 @@
-{"version":3,"file":"ping.d.ts","sourceRoot":"","sources":["../../src/commands/ping.ts"],"names":[],"mappings":"AAAA,OAAO,EAAE,mBAAmB,EAAE,2BAA2B,EAAE,MAAM,YAAY,CAAC;AAM9E,iBAAe,OAAO,CAAC,WAAW,EAAE,2BAA2B,iBAE9D;;;;;AAED,wBAAiC"}
+{"version":3,"file":"ping.d.ts","sourceRoot":"","sources":["../../src/commands/ping.ts"],"names":[],"mappings":"AAAA,OAAO,EAAE,mBAAmB,EAAE,2BAA2B,EAAE,MAAM,YAAY,CAAC;AAM9E,iBAAe,OAAO,CAAC,WAAW,EAAE,2BAA2B,iBAK9D;;;;;AAED,wBAAiC"}

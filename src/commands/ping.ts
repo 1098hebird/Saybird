@@ -5,7 +5,10 @@ const data = new SlashCommandBuilder()
   .setDescription('Replies with Pong!');
 
 async function execute(interaction: ChatInputCommandInteraction) {
-  await interaction.reply('Pong!');
+  const sent = await interaction.reply({ content: '🏓 Pong!', fetchReply: true });
+  const latency = sent.createdTimestamp - interaction.createdTimestamp;
+  const apiLatency = Math.round(interaction.client.ws.ping);
+  await interaction.editReply(`🏓 Pong! **${latency}ms** (API: ${apiLatency}ms)`);
 }
 
 export default { data, execute };
