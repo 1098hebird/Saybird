@@ -250,6 +250,9 @@ function updateState(state: GameState, deltaTime: number): void {
   }
 }
 
+const CUSTOM_EMOJI_ID = '1579784956643643433';
+const CUSTOM_EMOJI = `<:cheese_potato:${CUSTOM_EMOJI_ID}>`;
+
 const data = new SlashCommandBuilder()
   .setName('chepo')
   .setDescription('치즈 감자 미니게임: 1단계 - 치즈 얹기')
@@ -270,153 +273,215 @@ async function execute(interaction: ChatInputCommandInteraction) {
     const potatoCount = interaction.options.getInteger('감자수') ?? undefined;
     let state = createInitialState(potatoCount);
     
-    const initialFrame = renderFrame(state);
-    const attachment = new AttachmentBuilder(initialFrame, { name: 'cheese-potato.png' });
-    
-    const embed = new EmbedBuilder()
-      .setTitle('🧀🥔 치즈 감자 - 1단계: 치즈 얹기')
-      .setDescription(`${state.completedCount}/${state.totalPotatoes} 완료`)
+    const startEmbed = new EmbedBuilder()
+      .setTitle(`${CUSTOM_EMOJI} 치즈 감자 미니게임`)
+      .setDescription(
+        '치즈가 떨어질 때 **완벽한 타이밍**에 버튼을 눌러 감자에 얹으세요!\n\n' +
+        `🎯 목표: ${state.totalPotatoes}개 감자 모두 완성\n` +
+        '⚡ 퍼펙트: 0.15 이내 | 굿: 0.3 이내\n\n' +
+        '준비되면 **치즈 얹기** 버튼을 누르세요!'
+      )
       .setColor(0xFFD700)
-      .setImage('attachment://cheese-potato.png')
-      .setFooter({ text: '치즈가 감자에 닿는 순간 버튼을 누르세요!' });
+      .setFooter({ text: '치즈 감자 • 1단계: 치즈 얹기' });
     
-    const button = new ButtonBuilder()
-      .setCustomId(`chepo_${interaction.user.id}`)
-      .setLabel('치즈 얹기')
-      .setStyle(ButtonStyle.Primary)
-      .setEmoji('🧀');
+    const startButton = new ButtonBuilder()
+      .setCustomId(`chepo_start_${interaction.user.id}`)
+      .setLabel('게임 시작')
+      .setStyle(ButtonStyle.Success)
+      .setEmoji(CUSTOM_EMOJI);
     
-    const row = new ActionRowBuilder<ButtonBuilder>().addComponents(button);
+    const startRow = new ActionRowBuilder<ButtonBuilder>().addComponents(startButton);
     
-    const reply = await interaction.editReply({ 
-      embeds: [embed], 
-      files: [attachment],
-      components: [row] 
+    await interaction.editReply({ 
+      embeds: [startEmbed], 
+      components: [startRow] 
     });
     
-    const collector = reply.createMessageComponentCollector({
+    const startCollector = interaction.channel?.createMessageComponentCollector({
       componentType: ComponentType.Button,
-      time: 120000,
+      time: 30000,
     });
     
-    let lastUpdate = Date.now();
-    let animationFrame = 0;
-    const maxFrames = 180;
-    let gameLoopRunning = true;
+    if (!startCollector) {
+      await interaction.editReply({ content: '오류가 발생했습니다.', components: [] });
+      return;
+    }
     
-    const gameLoop = async () => {
-      while (gameLoopRunning && !state.gameOver && animationFrame < maxFrames) {
-        const now = Date.now();
-        const deltaTime = now - lastUpdate;
-        lastUpdate = now;
-        
-        updateState(state, deltaTime);
-        
-        if (animationFrame % 2 === 0) {
-          const frame = renderFrame(state);
-          const newAttachment = new AttachmentBuilder(frame, { name: 'cheese-potato.png' });
-          
-          const newEmbed = EmbedBuilder.from(embed)
-            .setDescription(`${state.completedCount}/${state.totalPotatoes} 완료`)
-            .setImage('attachment://cheese-potato.png');
-          
-          try {
-            await interaction.editReply({ 
-              embeds: [newEmbed], 
-              files: [newAttachment] 
-            });
-          } catch (e) {
-            gameLoopRunning = false;
-            break;
-          }
-        }
-        
-        animationFrame++;
-        await new Promise(r => setTimeout(r, FRAME_MS));
-      }
-      
-      if (state.gameOver && gameLoopRunning) {
-        const finalFrame = renderFrame(state);
-        const finalAttachment = new AttachmentBuilder(finalFrame, { name: 'cheese-potato.png' });
-        
-        const finalEmbed = EmbedBuilder.from(embed)
-          .setTitle('🎉 치즈 감자 완성!')
-          .setDescription(`${state.completedCount}/${state.totalPotatoes} - 모든 감자에 치즈를 얹었습니다!`)
-          .setColor(0x00FF00)
-          .setImage('attachment://cheese-potato.png');
-        
-        const disabledButton = ButtonBuilder.from(button).setDisabled(true);
-        const disabledRow = new ActionRowBuilder<ButtonBuilder>().addComponents(disabledButton);
-        
-        try {
-          await interaction.editReply({ 
-            embeds: [finalEmbed], 
-            files: [finalAttachment],
-            components: [disabledRow] 
-          });
-        } catch {}
-      }
-      
-      collector.stop();
-    };
+    let gameStarted = false;
     
-    collector.on('collect', async (i: MessageComponentInteraction) => {
-      if (i.customId !== `chepo_${interaction.user.id}`) return;
+    startCollector.on('collect', async (i: MessageComponentInteraction) => {
+      if (i.customId !== `chepo_start_${interaction.user.id}`) return;
       if (i.user.id !== interaction.user.id) {
-        await i.reply({ content: '자신의 게임에서만 플레이할 수 있습니다.', ephemeral: true });
+        await i.reply({ content: '자신의 게임에서만 시작할 수 있습니다.', ephemeral: true });
         return;
       }
       
-      let hit = false;
-      for (const cheese of state.fallingCheese) {
-        if (!cheese.merged) {
-          const targetRow = Math.floor(cheese.row) + 1;
-          const potato = getPotatoAt(state, cheese.col, targetRow);
-          
-          if (potato && !potato.merged) {
-            const distance = Math.abs(cheese.row - targetRow);
-            
-            if (distance <= 0.15) {
-              await i.reply({ content: '✨ 퍼펙트! 완벽한 타이밍!', ephemeral: true });
-            } else if (distance <= 0.3) {
-              await i.reply({ content: '✅ 굿! 나이스 타이밍!', ephemeral: true });
-            } else {
-              await i.reply({ content: '❌ 미스... 타이밍이 맞지 않았어요.', ephemeral: true });
-            }
-            
-            cheese.merged = true;
-            cheese.mergeTimer = 0;
-            hit = true;
-            break;
-          }
-        }
-      }
-      
-      if (!hit) {
-        await i.reply({ content: '❌ 지금 누를 치즈가 없습니다!', ephemeral: true });
-      }
-      
-      await i.deferUpdate();
+      gameStarted = true;
+      startCollector.stop();
+      await startGame(i);
     });
     
-    collector.on('end', async (collected, reason) => {
-      gameLoopRunning = false;
-      if (reason === 'time') {
-        const disabledButton = ButtonBuilder.from(button).setDisabled(true);
-        const disabledRow = new ActionRowBuilder<ButtonBuilder>().addComponents(disabledButton);
-        
-        const timeoutEmbed = EmbedBuilder.from(embed)
-          .setTitle('⏰ 시간 초과')
-          .setDescription('게임 시간이 초과되었습니다.')
+    startCollector.on('end', async (collected, reason) => {
+      if (!gameStarted && reason === 'time') {
+        const timeoutEmbed = EmbedBuilder.from(startEmbed)
+          .setTitle('⏰ 시작 시간 초과')
+          .setDescription('게임 시작 대기 시간이 초과되었습니다.')
           .setColor(0xFF0000);
-        
         try {
-          await interaction.editReply({ components: [disabledRow], embeds: [timeoutEmbed] });
+          await interaction.editReply({ embeds: [timeoutEmbed], components: [] });
         } catch {}
       }
     });
     
-    gameLoop();
+    async function startGame(startInteraction: MessageComponentInteraction) {
+      const initialFrame = renderFrame(state);
+      const attachment = new AttachmentBuilder(initialFrame, { name: 'cheese-potato.png' });
+      
+      const embed = new EmbedBuilder()
+        .setTitle('🧀🥔 치즈 감자 - 1단계: 치즈 얹기')
+        .setDescription(`${state.completedCount}/${state.totalPotatoes} 완료`)
+        .setColor(0xFFD700)
+        .setImage('attachment://cheese-potato.png')
+        .setFooter({ text: '치즈가 감자에 닿는 순간 버튼을 누르세요!' });
+      
+      const button = new ButtonBuilder()
+        .setCustomId(`chepo_${interaction.user.id}`)
+        .setLabel('치즈 얹기')
+        .setStyle(ButtonStyle.Primary)
+        .setEmoji('🧀');
+      
+      const row = new ActionRowBuilder<ButtonBuilder>().addComponents(button);
+      
+      const reply = await startInteraction.update({ 
+        embeds: [embed], 
+        files: [attachment],
+        components: [row] 
+      });
+      
+      const collector = reply.createMessageComponentCollector({
+        componentType: ComponentType.Button,
+        time: 120000,
+      });
+      
+      let lastUpdate = Date.now();
+      let animationFrame = 0;
+      const maxFrames = 180;
+      let gameLoopRunning = true;
+      
+      const gameLoop = async () => {
+        while (gameLoopRunning && !state.gameOver && animationFrame < maxFrames) {
+          const now = Date.now();
+          const deltaTime = now - lastUpdate;
+          lastUpdate = now;
+          
+          updateState(state, deltaTime);
+          
+          if (animationFrame % 2 === 0) {
+            const frame = renderFrame(state);
+            const newAttachment = new AttachmentBuilder(frame, { name: 'cheese-potato.png' });
+            
+            const newEmbed = EmbedBuilder.from(embed)
+              .setDescription(`${state.completedCount}/${state.totalPotatoes} 완료`)
+              .setImage('attachment://cheese-potato.png');
+            
+            try {
+              await startInteraction.editReply({ 
+                embeds: [newEmbed], 
+                files: [newAttachment] 
+              });
+            } catch (e) {
+              gameLoopRunning = false;
+              break;
+            }
+          }
+          
+          animationFrame++;
+          await new Promise(r => setTimeout(r, FRAME_MS));
+        }
+        
+        if (state.gameOver && gameLoopRunning) {
+          const finalFrame = renderFrame(state);
+          const finalAttachment = new AttachmentBuilder(finalFrame, { name: 'cheese-potato.png' });
+          
+          const finalEmbed = EmbedBuilder.from(embed)
+            .setTitle('🎉 치즈 감자 완성!')
+            .setDescription(`${state.completedCount}/${state.totalPotatoes} - 모든 감자에 치즈를 얹었습니다!`)
+            .setColor(0x00FF00)
+            .setImage('attachment://cheese-potato.png');
+          
+          const disabledButton = ButtonBuilder.from(button).setDisabled(true);
+          const disabledRow = new ActionRowBuilder<ButtonBuilder>().addComponents(disabledButton);
+          
+          try {
+            await startInteraction.editReply({ 
+              embeds: [finalEmbed], 
+              files: [finalAttachment],
+              components: [disabledRow] 
+            });
+          } catch {}
+        }
+        
+        collector.stop();
+      };
+      
+      collector.on('collect', async (i: MessageComponentInteraction) => {
+        if (i.customId !== `chepo_${interaction.user.id}`) return;
+        if (i.user.id !== interaction.user.id) {
+          await i.reply({ content: '자신의 게임에서만 플레이할 수 있습니다.', ephemeral: true });
+          return;
+        }
+        
+        let hit = false;
+        for (const cheese of state.fallingCheese) {
+          if (!cheese.merged) {
+            const targetRow = Math.floor(cheese.row) + 1;
+            const potato = getPotatoAt(state, cheese.col, targetRow);
+            
+            if (potato && !potato.merged) {
+              const distance = Math.abs(cheese.row - targetRow);
+              
+              if (distance <= 0.15) {
+                await i.reply({ content: '✨ 퍼펙트! 완벽한 타이밍!', ephemeral: true });
+              } else if (distance <= 0.3) {
+                await i.reply({ content: '✅ 굿! 나이스 타이밍!', ephemeral: true });
+              } else {
+                await i.reply({ content: '❌ 미스... 타이밍이 맞지 않았어요.', ephemeral: true });
+              }
+              
+              cheese.merged = true;
+              cheese.mergeTimer = 0;
+              hit = true;
+              break;
+            }
+          }
+        }
+        
+        if (!hit) {
+          await i.reply({ content: '❌ 지금 누를 치즈가 없습니다!', ephemeral: true });
+        }
+        
+        await i.deferUpdate();
+      });
+      
+      collector.on('end', async (collected, reason) => {
+        gameLoopRunning = false;
+        if (reason === 'time') {
+          const disabledButton = ButtonBuilder.from(button).setDisabled(true);
+          const disabledRow = new ActionRowBuilder<ButtonBuilder>().addComponents(disabledButton);
+          
+          const timeoutEmbed = EmbedBuilder.from(embed)
+            .setTitle('⏰ 시간 초과')
+            .setDescription('게임 시간이 초과되었습니다.')
+            .setColor(0xFF0000);
+          
+          try {
+            await startInteraction.editReply({ components: [disabledRow], embeds: [timeoutEmbed] });
+          } catch {}
+        }
+      });
+      
+      gameLoop();
+    }
     
   } catch (error) {
     console.error('치즈 감자 게임 오류:', error);
