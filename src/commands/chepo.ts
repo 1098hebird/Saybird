@@ -251,7 +251,7 @@ function updateState(state: GameState, deltaTime: number): void {
 }
 
 const data = new SlashCommandBuilder()
-  .setName('치즈감자')
+  .setName('chepo')
   .setDescription('치즈 감자 미니게임: 1단계 - 치즈 얹기')
   .addIntegerOption(option =>
     option.setName('감자수')
@@ -281,7 +281,7 @@ async function execute(interaction: ChatInputCommandInteraction) {
       .setFooter({ text: '치즈가 감자에 닿는 순간 버튼을 누르세요!' });
     
     const button = new ButtonBuilder()
-      .setCustomId(`cheese_potato_${interaction.user.id}`)
+      .setCustomId(`chepo_${interaction.user.id}`)
       .setLabel('치즈 얹기')
       .setStyle(ButtonStyle.Primary)
       .setEmoji('🧀');
@@ -361,7 +361,7 @@ async function execute(interaction: ChatInputCommandInteraction) {
     };
     
     collector.on('collect', async (i: MessageComponentInteraction) => {
-      if (i.customId !== `cheese_potato_${interaction.user.id}`) return;
+      if (i.customId !== `chepo_${interaction.user.id}`) return;
       if (i.user.id !== interaction.user.id) {
         await i.reply({ content: '자신의 게임에서만 플레이할 수 있습니다.', ephemeral: true });
         return;
