@@ -246,10 +246,10 @@ async function execute(interaction: ChatInputCommandInteraction) {
         // 특수 이벤트 랜덤 결정 (0점 전용)
         const events = [
           { title: '🕱 크툴루의 부름', desc: '아무것도 없는 어둠 속에서 목소리가 들립니다... "돌아갈 수 없다."', color: 0x000000 },
-          { title: '🌒 영원한 밤의 시작', desc: '마지막 별이 꺼집니다. 빛은 다시 돌아오지 않습니다.', color: 0x111111 },
+          { title: '🌒 영원한 밤의 시작', desc: '마지막 빛이 꺼집니다. 빛은 다시 돌아오지 않습니다.', color: 0x111111 },
           { title: '👑 공허의 왕관', desc: '당신은 무의 왕이 되었습니다. 신민은 없고, 오직 침묵만 남았습니다.', color: 0x222222 },
-          { title: '🧿 잊혀진 예언', desc: '미래가 없습니다. 과거도 없습니다. 오직 지금, 이 어둠뿐.', color: 0x333333 },
-          { title: '🕳️ 무한한 낙하', desc: '바닥 없는 구멍으로 떨어집니다. 끝은 오지 않습니다.', color: 0x000011 },
+          { title: '🧿 어두운 미래', desc: '미래가 답이 없습니다, 여러분의 앞날은 어둡습니다.', color: 0x333333 },
+          { title: '🕳️ 중력의 배신', desc: '중력이 인류를 싫어한답니다, 사유는 아직 밝혀지지 않았습니다.', color: 0x000011 },
         ];
 
         const event = events[Math.floor(Math.random() * events.length)];
@@ -258,7 +258,7 @@ async function execute(interaction: ChatInputCommandInteraction) {
           .setTitle(event.title)
           .setDescription(event.desc)
           .setColor(event.color)
-          .setFooter({ text: `이상도 0점 - 영원한 암흑에서 발동된 특수 이벤트`, iconURL: interaction.client.user?.displayAvatarURL() })
+          .setFooter({ text: `영원한 암흑.`, iconURL: interaction.client.user?.displayAvatarURL() })
           .setTimestamp();
 
         const disabledButton = ButtonBuilder.from(button).setDisabled(true);
